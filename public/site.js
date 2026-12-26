@@ -1,3 +1,11 @@
+const header = document.querySelector('[data-header]');
+
+if (header) {
+  const syncHeader = () => header.classList.toggle('is-stuck', scrollY > 24);
+  addEventListener('scroll', syncHeader, { passive: true });
+  syncHeader();
+}
+
 const atlas = document.querySelector('[data-atlas]');
 if (atlas) {
   const list = atlas.querySelector('.route-index');
@@ -59,6 +67,23 @@ if (atlas) {
   selectFromHash();
 }
 
+const revealItems = document.querySelectorAll('[data-reveal]');
+
+if (revealItems.length) {
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add('is-in');
+        observer.unobserve(target);
+      }
+    }, { threshold: .08, rootMargin: '0px 0px -6% 0px' });
+    revealItems.forEach(item => observer.observe(item));
+  } else {
+    revealItems.forEach(item => item.classList.add('is-in'));
+  }
+}
+
 const film = document.querySelector('[data-film]');
 
 if (film) {
@@ -74,7 +99,9 @@ if (film) {
     toggle.toggleAttribute('data-playing', playing);
     toggle.setAttribute('aria-label', playing ? toggle.dataset.pause : toggle.dataset.play);
     toggle.querySelector('[data-film-label]').textContent = playing ? toggle.dataset.pause : toggle.dataset.play;
-    toggle.querySelector('.button-icon').src = playing ? '/icons/pause.svg' : '/icons/play.svg';
+    toggle.querySelectorAll('[data-film-icon]').forEach(icon => {
+      icon.toggleAttribute('hidden', icon.dataset.filmIcon !== (playing ? 'pause' : 'play'));
+    });
   }
 
   function syncPlayback() {

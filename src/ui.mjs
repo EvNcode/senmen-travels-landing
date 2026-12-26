@@ -2,7 +2,7 @@ export const ui = {
   ru: {
     lang: 'ru', locale: 'Русский', skip: 'К содержанию', menu: 'Навигация',
     nav: 'Маршруты',
-    subtitle: 'Авторские поездки из Казахстана',
+    subtitle: 'Авторские поездки из Казахстана', city: 'Астана',
     chapterPhotos: 'Кадры из поездки', publication: 'Публикации Sen&Men',
     chat: 'Написать в WhatsApp', tourChat: 'Узнать даты в WhatsApp',
     trail: 'Программа поездки', details: 'Как мы готовим поездку',
@@ -19,7 +19,7 @@ export const ui = {
   kz: {
     lang: 'kk', locale: 'Қазақша', skip: 'Мазмұнға өту', menu: 'Мәзір',
     nav: 'Бағыттар',
-    subtitle: 'Қазақстаннан авторлық турлар',
+    subtitle: 'Қазақстаннан авторлық турлар', city: 'Астана',
     chapterPhotos: 'Сапардан кадрлар', publication: 'Sen&Men жарияланымдары',
     chat: 'WhatsApp-қа жазу', tourChat: 'Күндерін WhatsApp-та сұрау',
     trail: 'Сапар бағдарламасы', details: 'Сапарды қалай дайындаймыз',

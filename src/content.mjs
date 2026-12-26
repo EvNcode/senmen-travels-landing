@@ -1,6 +1,7 @@
 export const tours = [
   {
     "slug": "thailand",
+    "codes": ["HKT"],
     "ru": {
       "name": "Таиланд",
       "route": "Пхукет · Пхи-Пхи",
@@ -44,6 +45,7 @@ export const tours = [
   },
   {
     "slug": "bali",
+    "codes": ["KUL", "DPS"],
     "ru": {
       "name": "Бали",
       "route": "Куала-Лумпур · Убуд · Нуса-Пенида",
@@ -95,6 +97,7 @@ export const tours = [
   },
   {
     "slug": "china",
+    "codes": ["CKG", "DYG", "PVG"],
     "ru": {
       "name": "Китай",
       "route": "Чунцин · Чжанцзяцзе · Шанхай",
