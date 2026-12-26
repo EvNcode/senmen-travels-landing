@@ -155,21 +155,28 @@ function hero(language) {
 function ticker(language) {
   const d = demo[language];
   const v = visa[language];
-  const words = [...tourOrder.map(tour => tour[language].name), v.nav, d.privateNav, 'WhatsApp'];
-  const items = words.map(word => '<span>' + escape(word) + '</span>' + icon('plane')).join('');
+  const words = [...tourOrder.map(tour => tour[language].name), v.nav, d.privateNav];
+  const cycle = words.map(word => '<span>' + escape(word) + '</span>' + icon('plane')).join('');
+  const items = cycle.repeat(8);
   return '<div class="ticker" aria-hidden="true"><div class="ticker-track"><div class="ticker-group">' + items +
     '</div><div class="ticker-group">' + items + '</div></div></div>';
 }
 
 function packageDetails(tour, language) {
   const d = demo[language];
-  const [included, separate] = demoPackages[tour.slug][language];
+  const [included] = demoPackages[tour.slug][language];
   return '<aside class="package" data-reveal><header class="ticket-head"><span class="ticket-brand">' + icon('plane') +
     '<span>SEN &amp; MEN <small>TRAVELS</small></span></span><span class="ticket-codes">' + tour.codes.join(' · ') +
     '</span></header><div class="ticket-main"><h3>' + d.included + '</h3><ul>' +
     included.map(item => '<li>' + icon('clipboard-check') + '<span>' + escape(item) + '</span></li>').join('') +
-    '</ul></div><div class="ticket-cut" aria-hidden="true"></div><div class="ticket-foot"><h3>' + d.separate + '</h3><p>' +
-    escape(separate) + '</p></div><p class="ticket-note">' + icon('calendar-days') + '<span>' + d.demoNote + '</span></p></aside>';
+    '</ul></div></aside>';
+}
+
+function sourceLinks(tour, language) {
+  const label = language === 'ru' ? 'Публикации Sen&Men' : 'Sen&Men жарияланымдары';
+  return '<div class="tour-sources"><p class="kicker">' + label + '</p><ul>' +
+    expeditions[tour.slug].sources.map((url, index) => '<li>' + external(url, label + ' ' + (index + 1)) + '</li>').join('') +
+    '</ul></div>';
 }
 
 function chapter(tour, language) {
@@ -184,7 +191,7 @@ function chapter(tour, language) {
     escape(text) + '</span></p></li>').join('');
   const previewPhotos = trip.gallery.slice(0, 3);
   const highlightImage = { bali: 'terraces', china: 'lookout', thailand: 'lagoon' }[slug];
-  const highlightStop = locations[1];
+  const highlightStop = locations[slug === 'china' ? 2 : 1];
   const notes = tripNotes[slug][language].map(([title, copy], i) => '<article data-reveal style="--i:' + i + '"><h4>' +
     escape(title) + '</h4><p>' + escape(copy) + '</p></article>').join('');
   return '<section class="chapter" id="' + slug + '" data-chapter aria-labelledby="title-' + slug + '">' +
@@ -200,7 +207,7 @@ function chapter(tour, language) {
     '<p class="kicker kicker-sun">' + t.momentLabel + '</p><h3>' + escape(highlightStop.name) + '</h3><p>' +
     escape(highlightStop.text) + '</p></div></div>' +
     '<div class="chapter-notes shell"><h3 class="section-title" data-reveal>' + t.details + '</h3><div class="notes-grid">' +
-    notes + '</div></div>' +
+    notes + '</div>' + sourceLinks(tour, language) + '</div>' +
     '<div class="chapter-gallery shell"><h3 class="section-title" data-reveal>' + t.chapterPhotos + '</h3>' +
     gallery(previewPhotos, language) + '</div>' +
     '<div class="chapter-actions shell">' + chatLink(d.writeTour, t.waTour + ' — ' + name + '.', 'pill pill-sun pill-lg') +
@@ -289,7 +296,7 @@ function tourPage(tour, language) {
     '</h2><p class="sample">' + t.sample + '</p><ol class="timeline">' + item.locations.map(place =>
       '<li><h3>' + place.name + '</h3><p>' + place.text + '</p></li>').join('') + '</ol></section>' +
     '<section class="tour-details"><h2>' + t.details + '</h2><p>' + trip[language].ask + '</p>' +
-    packageDetails(tour, language) + questions([[t.flight, t.flightText], t.solo]) + '</section></div>' +
+    packageDetails(tour, language) + sourceLinks(tour, language) + '</section></div>' +
     '<section class="tour-gallery shell"><h2>' + t.chapterPhotos + '</h2>' + gallery(trip.gallery, language) +
     '</section>' + related(tour, language) + '</main>';
 }
