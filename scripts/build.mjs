@@ -1,4 +1,4 @@
-import { access, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tours } from '../src/content.mjs';
 import { photos, ui } from '../src/ui.mjs';
 import { expeditions } from '../src/travel.mjs';
@@ -16,7 +16,7 @@ const photoFiles = new Set(Object.values(photos).flatMap(({ file, small }) => sm
 for (const [key] of Object.values(expeditions).flatMap(trip => trip.gallery)) {
   photoFiles.add(key + '.jpg');
 }
-const videoFiles = ['thailand-wide.mp4', 'thailand-mobile.mp4', 'thailand-poster.webp'];
+const videoFiles = ['hero-wide.mp4', 'hero-phone.mp4', 'hero-poster.webp'];
 const iconNames = ['calendar-days', 'clipboard-check', 'compass', 'file-check-2', 'message-circle', 'pause', 'plane', 'play', 'phone'];
 const icons = Object.fromEntries(await Promise.all(iconNames.map(async name => {
   const svg = await readFile(new URL('icons/' + name + '.svg', publicDir), 'utf8');
@@ -41,8 +41,15 @@ function escape(value) {
   })[character]);
 }
 
+// Russian is the default language and lives at the site root; Kazakh is served under /kz.
 function path(language, slug = '') {
-  return (language === 'kz' ? '/' : '/ru/') + (slug ? 'tours/' + slug + '/' : '');
+  const base = language === 'kz' ? '/kz' : '';
+  return base + (slug ? '/tours/' + slug : '') || '/';
+}
+
+function directory(language, slug) {
+  const target = path(language, slug);
+  return target === '/' ? './' : '.' + target + '/';
 }
 
 function external(href, label) {
@@ -60,7 +67,7 @@ function waLink(text) {
   return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
 }
 
-function chatLink(label, text, className = 'pill pill-coral') {
+function chatLink(label, text, className = 'pill pill-sun') {
   return '<a class="' + className + '" href="' + waLink(text) + '" target="_blank" rel="noopener noreferrer">' +
     icon('message-circle') + '<span>' + escape(label) + '</span></a>';
 }
@@ -99,10 +106,16 @@ function header(language, tour) {
   const t = ui[language];
   const other = language === 'kz' ? 'ru' : 'kz';
   const home = !tour;
+  const links = [
+    [path(language) + '#destinations', t.navRoutes],
+    [path(language) + '#visa', t.navVisa],
+    [path(language) + '#private-tour', t.navPrivate],
+  ].map(([href, label]) => '<a href="' + href + '">' + escape(label) + '</a>').join('');
   return '<header class="header' + (home ? ' header-over' : '') + '" data-header><div class="header-inner shell">' + logo(language) +
-    '<nav aria-label="' + t.menu + '">' + chatLink('WhatsApp', t.waDefault, 'pill header-wa ' + (home ? 'pill-glass' : 'pill-coral')) +
-    '<a class="pill lang ' + (home ? 'pill-glass' : 'pill-outline') + '" lang="' + ui[other].lang + '" aria-label="' + ui[other].locale +
-    '" hreflang="' + ui[other].lang + '" href="' + path(other, tour?.slug) + '">' + other.toUpperCase() + '</a></nav></div></header>';
+    '<div class="header-right"><nav class="header-links" aria-label="' + t.menu + '">' + links + '</nav>' +
+    '<div class="header-actions">' + chatLink('WhatsApp', t.waDefault, 'pill header-wa ' + (home ? 'pill-glass' : 'pill-ink')) +
+    '<a class="pill lang ' + (home ? 'pill-glass' : 'pill-line') + '" lang="' + ui[other].lang + '" aria-label="' + ui[other].locale +
+    '" hreflang="' + ui[other].lang + '" href="' + path(other, tour?.slug) + '">' + (other === 'ru' ? 'RU' : 'KZ') + '</a></div></div></div></header>';
 }
 
 function footer(language) {
@@ -121,16 +134,19 @@ function hero(language) {
   const t = ui[language];
   const d = demo[language];
   const v = visa[language];
+  const routes = tourOrder.map(tour => '<a class="hero-route" href="#' + tour.slug + '"><span class="hero-route-code">' +
+    tour.codes.join(' · ') + '</span><span>' + escape(tour[language].name) + '</span>' + arrow + '</a>').join('');
   return '<section class="hero" data-film aria-labelledby="hero-title"><div class="hero-media" aria-hidden="true">' +
-    '<video data-film-video poster="/media/thailand-poster.webp" autoplay muted loop playsinline preload="auto" tabindex="-1" ' +
-    'data-wide="/media/thailand-wide.mp4" data-phone="/media/thailand-mobile.mp4"></video></div>' +
+    '<video data-film-video poster="/media/hero-poster.webp" autoplay muted loop playsinline preload="auto" tabindex="-1" ' +
+    'data-wide="/media/hero-wide.mp4" data-phone="/media/hero-phone.mp4"></video></div>' +
     '<div class="hero-inner shell"><p class="hero-kicker">' + t.subtitle + ' · ' + t.city + '</p>' +
-    '<h1 id="hero-title" class="hero-title"><span class="hero-title-sans">' + d.title[0] + '</span><span class="hero-title-serif">' +
+    '<h1 id="hero-title" class="hero-title"><span class="hero-title-strong">' + d.title[0] + '</span><span class="hero-title-light">' +
     d.title[1] + '</span></h1><p class="hero-intro">' + d.intro + '</p>' +
-    '<nav class="hero-actions" aria-label="' + t.menu + '"><a class="pill pill-coral pill-lg" href="#destinations">' +
+    '<nav class="hero-actions" aria-label="' + t.menu + '"><a class="pill pill-sun pill-lg" href="#destinations">' +
     icon('compass') + '<span class="full-label">' + d.tours + '</span><span class="short-label">' + d.toursShort + '</span></a>' +
     '<a class="pill pill-glass pill-lg" href="#visa">' + v.nav + '</a><a class="pill pill-glass pill-lg" href="#private-tour">' +
     d.privateNav + '</a></nav></div>' +
+    '<nav class="hero-routes" aria-label="' + t.navRoutes + '">' + routes + '</nav>' +
     '<button class="film-toggle pill pill-glass" type="button" data-film-toggle data-play="' + d.play + '" data-pause="' + d.pause +
     '" aria-label="' + d.play + '" hidden>' + icon('play', 'data-film-icon="play"') + icon('pause', 'data-film-icon="pause" hidden') +
     '<span data-film-label>' + d.play + '</span></button></section>';
@@ -172,23 +188,23 @@ function chapter(tour, language) {
   const notes = tripNotes[slug][language].map(([title, copy], i) => '<article data-reveal style="--i:' + i + '"><h4>' +
     escape(title) + '</h4><p>' + escape(copy) + '</p></article>').join('');
   return '<section class="chapter" id="' + slug + '" data-chapter aria-labelledby="title-' + slug + '">' +
-    '<div class="scene"><div class="scene-media" aria-hidden="true">' + scenicPhoto(slug, { transition: true }) + '</div>' +
-    '<div class="scene-copy shell"><p class="kicker kicker-coral">' + highlight + '</p><h3 id="title-' + slug +
+    '<div class="scene on-dark"><div class="scene-media" aria-hidden="true">' + scenicPhoto(slug, { transition: true }) + '</div>' +
+    '<div class="scene-copy shell"><p class="kicker kicker-sun">' + highlight + '</p><h3 id="title-' + slug +
     '" class="scene-title">' + name + '</h3><p class="scene-intro">' + intro + '</p><div class="scene-actions">' +
-    '<a class="pill pill-coral pill-lg" href="' + path(language, slug) + '">' + d.openTour + arrow + '</a>' +
+    '<a class="pill pill-sun pill-lg" href="' + path(language, slug) + '">' + d.openTour + arrow + '</a>' +
     chatLink(d.writeTour, t.waTour + ' — ' + name + '.', 'pill pill-glass pill-lg') + '</div></div></div>' +
     '<div class="chapter-body shell"><div class="route-panel" data-reveal><p class="kicker">' + d.itinerary +
     '</p><h3 class="route-title">' + route + '</h3><ol class="route-stops">' + itinerary + '</ol></div>' +
     packageDetails(tour, language) + '</div>' +
-    '<div class="moment"><div class="moment-photo">' + scenicPhoto(highlightImage) + '</div><div class="moment-copy">' +
-    '<p class="kicker kicker-coral">' + t.momentLabel + '</p><h3>' + escape(highlightStop.name) + '</h3><p>' +
+    '<div class="moment on-dark"><div class="moment-photo">' + scenicPhoto(highlightImage) + '</div><div class="moment-copy">' +
+    '<p class="kicker kicker-sun">' + t.momentLabel + '</p><h3>' + escape(highlightStop.name) + '</h3><p>' +
     escape(highlightStop.text) + '</p></div></div>' +
     '<div class="chapter-notes shell"><h3 class="section-title" data-reveal>' + t.details + '</h3><div class="notes-grid">' +
     notes + '</div></div>' +
     '<div class="chapter-gallery shell"><h3 class="section-title" data-reveal>' + t.chapterPhotos + '</h3>' +
     gallery(previewPhotos, language) + '</div>' +
-    '<div class="chapter-actions shell">' + chatLink(d.writeTour, t.waTour + ' — ' + name + '.', 'pill pill-coral pill-lg') +
-    '<a class="pill pill-outline pill-lg" href="' + path(language, slug) + '">' + d.openTour + arrow + '</a></div></section>';
+    '<div class="chapter-actions shell">' + chatLink(d.writeTour, t.waTour + ' — ' + name + '.', 'pill pill-sun pill-lg') +
+    '<a class="pill pill-line pill-lg" href="' + path(language, slug) + '">' + d.openTour + arrow + '</a></div></section>';
 }
 
 function atlas(language) {
@@ -198,6 +214,7 @@ function atlas(language) {
     d.destinationCopy + '</p></div><nav class="route-index shell" aria-labelledby="destinations-title">' +
     tourOrder.map((tour, i) => '<a class="route-card" id="select-' + tour.slug + '" href="#' + tour.slug + '" data-reveal style="--i:' + i + '">' +
       scenicPhoto(tour.slug, { eager: i === 0 }) + '<span class="route-code">' + tour.codes.join(' · ') + '</span>' +
+      '<span class="route-arrow" aria-hidden="true">→</span>' +
       '<span class="route-name"><span>' + tour[language].name + '</span><small>' + tour[language].route + '</small></span></a>').join('') +
     '</nav><div class="chapters">' + tourOrder.map(tour => chapter(tour, language)).join('') + '</div></section>';
 }
@@ -206,7 +223,7 @@ function visas(language) {
   const v = visa[language];
   const flagGroups = [['jp'], ['fr', 'it', 'ch'], ['gb'], ['us']];
   const steps = v.steps.map(([title, copy], i) => '<li data-reveal style="--i:' + i + '"><span class="step-num" aria-hidden="true">' +
-    (i + 1) + '</span><h3>' + title + '</h3><p>' + copy + '</p></li>').join('');
+    '0' + (i + 1) + '</span><h3>' + title + '</h3><p>' + copy + '</p></li>').join('');
   const times = v.countries.map(([country, duration], i) => {
     const flags = flagGroups[i].map(code => '<img src="/flags/' + code + '.svg" width="32" height="24" alt="">').join('');
     const label = i === 1 ? ' role="img" aria-label="' + escape(v.schengenFlags) + '"' : ' aria-hidden="true"';
@@ -214,8 +231,8 @@ function visas(language) {
       external(visaSources[i], country) + '</dt><dd>' + duration + '</dd></div>';
   }).join('');
   return '<section class="visas on-dark" id="visa" aria-labelledby="visa-title"><div class="visas-inner shell">' +
-    '<header class="visas-head"><div data-reveal><p class="kicker kicker-coral">' + v.eyebrow + '</p><h2 id="visa-title">' + v.title +
-    '</h2></div><div class="visas-lead" data-reveal><p>' + v.intro + '</p>' + chatLink(v.action, v.message, 'pill pill-coral pill-lg') +
+    '<header class="visas-head"><div data-reveal><p class="kicker kicker-sun">' + v.eyebrow + '</p><h2 id="visa-title">' + v.title +
+    '</h2></div><div class="visas-lead" data-reveal><p>' + v.intro + '</p>' + chatLink(v.action, v.message, 'pill pill-sun pill-lg') +
     '</div></header><div class="visas-grid"><ol class="visa-steps">' + steps + '</ol>' +
     '<div class="visa-times" data-reveal><div class="visa-times-heading"><h3>' + v.times + '</h3><p>' + v.timelineIntro + '</p></div>' +
     '<dl>' + times + '</dl><p class="visa-note">' + v.note + '</p></div></div></div></section>';
@@ -224,11 +241,11 @@ function visas(language) {
 function privateTour(language) {
   const d = demo[language];
   return '<section class="private on-dark" id="private-tour"><div class="private-bg" aria-hidden="true">' + scenicPhoto('terraces') +
-    '</div><div class="private-inner shell"><div class="private-copy"><p class="kicker kicker-coral" data-reveal>' + d.privateEyebrow +
+    '</div><div class="private-inner shell"><div class="private-copy"><p class="kicker kicker-sun" data-reveal>' + d.privateEyebrow +
     '</p><h2 data-reveal>' + d.privateTitle + '</h2><p class="private-intro" data-reveal>' + d.privateIntro + '</p>' +
     '<div class="private-ticket" data-reveal><span class="ticket-label">' + d.privateExample + '</span><p class="private-route">' +
     d.privateRoute + '</p><p>' + d.privateCopy + '</p></div>' +
-    chatLink(d.privateChat, d.privateMessage, 'pill pill-coral pill-lg') + '</div>' +
+    chatLink(d.privateChat, d.privateMessage, 'pill pill-sun pill-lg') + '</div>' +
     '<figure class="private-photo" data-reveal><div class="photo-crop">' + fieldImage(expeditions.bali.gallery[3], language) +
     '</div><figcaption>' + escape(fieldCaption(expeditions.bali.gallery[3], language)) + '</figcaption></figure></div></section>';
 }
@@ -238,7 +255,7 @@ function contact(language) {
   const d = demo[language];
   return '<section class="contact" id="contact"><div class="contact-inner shell"><div class="contact-copy" data-reveal><h2>' +
     d.contactTitle + '</h2><p>' + d.contactCopy + '</p></div><div class="contact-side" data-reveal>' +
-    chatLink(t.chat, t.waDefault, 'pill pill-night pill-xl') +
+    chatLink(t.chat, t.waDefault, 'pill pill-ink pill-xl') +
     '<a class="contact-phone" href="tel:+' + phone + '">' + phoneLabel + '</a>' +
     '<p class="contact-address">' + t.address + '</p></div></div></section>';
 }
@@ -264,9 +281,9 @@ function tourPage(tour, language) {
   const trip = expeditions[slug];
   const message = t.waTour + ' — ' + item.name + '.';
   return '<main id="main" class="tour-main"><section class="tour-hero shell"><div class="tour-hero-copy">' +
-    '<p class="kicker">' + trip[language].highlight + '</p><h1>' + item.name + '</h1><p class="tour-lead">' + item.description +
-    '</p><div class="tour-hero-actions">' + chatLink(t.tourChat, message, 'pill pill-coral pill-lg') +
-    '<a class="pill pill-outline pill-lg" href="#route">' + t.trail + '</a></div></div><div class="tour-hero-photo">' +
+    '<p class="kicker kicker-sun">' + trip[language].highlight + '</p><h1>' + item.name + '</h1><p class="tour-lead">' + item.description +
+    '</p><div class="tour-hero-actions">' + chatLink(t.tourChat, message, 'pill pill-sun pill-lg') +
+    '<a class="pill pill-line pill-lg" href="#route">' + t.trail + '</a></div></div><div class="tour-hero-photo">' +
     scenicPhoto(slug, { eager: true, transition: true }) + '</div></section>' +
     '<div class="tour-grid shell"><section class="tour-story" id="route"><p class="kicker">' + t.trail + '</p><h2>' + item.title +
     '</h2><p class="sample">' + t.sample + '</p><ol class="timeline">' + item.locations.map(place =>
@@ -284,37 +301,42 @@ function document(language, tour) {
   const description = item?.description ?? demo[language].intro;
   return '<!doctype html>\n<html lang="' + t.lang + '"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
-    '<meta name="theme-color" content="#0b2b2c">' +
+    '<meta name="theme-color" content="#101a3e">' +
     '<meta name="description" content="' + escape(description) + '">' +
     '<title>' + escape(title) + '</title><link rel="icon" href="/icon.svg" type="image/svg+xml">' +
     '<link rel="alternate" hreflang="kk" href="' + path('kz', tour?.slug) + '">' +
     '<link rel="alternate" hreflang="ru" href="' + path('ru', tour?.slug) + '">' +
-    '<link rel="alternate" hreflang="x-default" href="' + path('kz', tour?.slug) + '">' +
+    '<link rel="alternate" hreflang="x-default" href="' + path('ru', tour?.slug) + '">' +
     '<meta property="og:type" content="website"><meta property="og:title" content="' + escape(title) + '">' +
     '<meta property="og:description" content="' + escape(description) + '">' +
-    '<meta property="og:image" content="/media/thailand-poster.webp">' +
+    '<meta property="og:image" content="/media/hero-poster.webp">' +
     '<meta property="og:locale" content="' + (language === 'ru' ? 'ru_RU' : 'kk_KZ') + '"><meta name="twitter:card" content="summary_large_image">' +
     '<script>document.documentElement.classList.add("js")</script>' +
     '<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/landing.css">' + (tour ? '' :
-      '<link rel="preload" href="/media/thailand-poster.webp" as="image">') +
+      '<link rel="preload" href="/media/hero-poster.webp" as="image">') +
     '<script src="/site.js" defer></script></head>' +
     '<body class="' + (tour ? 'tour-page' : 'home-page') + '"><a class="skip" href="#main">' + t.skip + '</a>' +
     header(language, tour) + (tour ? tourPage(tour, language) : home(language)) + footer(language) + '</body></html>\n';
 }
 
+function redirectPage(href, label) {
+  return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + href + '">' +
+    '<link rel="canonical" href="' + href + '"><title>Sen &amp; Men</title><a href="' + href + '">' + label + '</a></html>\n';
+}
+
+await rm(output, { recursive: true, force: true });
+await mkdir(output, { recursive: true });
 for (const language of ['ru', 'kz']) {
   for (const tour of [undefined, ...tours]) {
-    const directory = new URL('.' + path(language, tour?.slug), output);
-    await mkdir(directory, { recursive: true });
-    await writeFile(new URL('index.html', directory), document(language, tour), 'utf8');
+    const dir = new URL(directory(language, tour?.slug), output);
+    await mkdir(dir, { recursive: true });
+    await writeFile(new URL('index.html', dir), document(language, tour), 'utf8');
   }
 }
 for (const tour of [undefined, ...tours]) {
-  const destination = path('kz', tour?.slug);
-  const directory = new URL('./kz' + destination, output);
-  await mkdir(directory, { recursive: true });
-  await writeFile(new URL('index.html', directory), '<!doctype html><html lang="kk"><meta charset="utf-8">' +
-    '<meta http-equiv="refresh" content="0;url=' + destination + '"><title>Sen &amp; Men</title><a href="' + destination + '">Сайтқа өту</a></html>\n');
+  const dir = new URL('./ru/' + (tour ? 'tours/' + tour.slug + '/' : ''), output);
+  await mkdir(dir, { recursive: true });
+  await writeFile(new URL('index.html', dir), redirectPage(path('ru', tour?.slug), 'Открыть русскую версию'), 'utf8');
 }
 await cp(publicDir, output, { recursive: true });
-console.log('Built 8 static pages and 4 legacy redirects in dist/.');
+console.log('Built 8 static pages and 4 redirects in dist/.');

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname, resolve, sep } from 'node:path';
 
@@ -8,6 +8,8 @@ const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.avif': 'image/avif',
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
@@ -16,16 +18,39 @@ const types = {
   '.woff2': 'font/woff2',
 };
 
+async function isFile(target) {
+  try {
+    return (await stat(target)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+// Resolves "/kz", "/kz/" and "/kz/index.html" to the same page without redirecting.
+// The v0 preview proxy strips trailing slashes, so redirects between the two forms loop.
+async function findFile(pathname) {
+  const base = resolve(root, '.' + pathname);
+  if (base !== root && !base.startsWith(root + sep)) return null;
+  if (pathname.endsWith('/')) {
+    const index = resolve(base, 'index.html');
+    return await isFile(index) ? index : null;
+  }
+  if (!extname(pathname)) {
+    const index = resolve(base, 'index.html');
+    if (await isFile(index)) return index;
+    if (await isFile(base + '.html')) return base + '.html';
+  }
+  if (await isFile(base)) return base;
+  const index = resolve(base, 'index.html');
+  return await isFile(index) ? index : null;
+}
+
 createServer(async (request, response) => {
   try {
-    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-    const file = resolve(root, '.' + path + (path.endsWith('/') ? 'index.html' : ''));
-    if (!file.startsWith(root + sep)) {
-      response.writeHead(404).end();
-      return;
-    }
-    if (!extname(file)) {
-      response.writeHead(308, { Location: encodeURI(path) + '/' }).end();
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const file = await findFile(pathname);
+    if (!file) {
+      response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Страница не найдена');
       return;
     }
     const data = await readFile(file);
