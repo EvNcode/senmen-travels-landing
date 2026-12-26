@@ -27,7 +27,7 @@ async function isFile(target) {
 }
 
 // Resolves "/kz", "/kz/" and "/kz/index.html" to the same page without redirecting.
-// The v0 preview proxy strips trailing slashes, so redirects between the two forms loop.
+// The preview proxy strips trailing slashes, so redirects between the two forms loop.
 async function findFile(pathname) {
   const base = resolve(root, '.' + pathname);
   if (base !== root && !base.startsWith(root + sep)) return null;
