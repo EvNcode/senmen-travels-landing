@@ -6,8 +6,9 @@ if (header) {
   syncHeader();
 }
 
-const atlas = document.querySelector('[data-atlas]');
-if (atlas) {
+function initAtlas(preferredHash) {
+  const atlas = document.querySelector('[data-atlas]');
+  if (!atlas) return () => {};
   const list = atlas.querySelector('.route-index');
   const links = [...list.querySelectorAll('a')];
   const panels = [...atlas.querySelectorAll('[data-chapter]')];
@@ -26,7 +27,7 @@ if (atlas) {
   }
 
   function selectFromHash() {
-    const index = links.findIndex(link => link.hash === location.hash);
+    const index = links.findIndex(link => link.hash === (preferredHash || location.hash));
     if (index >= 0 || active === -1) select(Math.max(0, index));
   }
 
@@ -65,11 +66,18 @@ if (atlas) {
   addEventListener('hashchange', selectFromHash);
   addEventListener('pageshow', selectFromHash);
   selectFromHash();
+  preferredHash = undefined;
+  return () => {
+    removeEventListener('hashchange', selectFromHash);
+    removeEventListener('pageshow', selectFromHash);
+  };
 }
 
-const revealItems = document.querySelectorAll('[data-reveal]');
+let stopAtlas = initAtlas();
 
-if (revealItems.length) {
+function initReveal() {
+  const revealItems = document.querySelectorAll('[data-reveal]');
+  if (!revealItems.length) return () => {};
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
@@ -79,58 +87,107 @@ if (revealItems.length) {
       }
     }, { threshold: .08, rootMargin: '0px 0px -6% 0px' });
     revealItems.forEach(item => observer.observe(item));
+    return () => observer.disconnect();
   } else {
     revealItems.forEach(item => item.classList.add('is-in'));
   }
+  return () => {};
 }
 
-const film = document.querySelector('[data-film]');
+let stopReveal = initReveal();
+const video = document.querySelector('[data-film-video]');
+if (video) {
+  video.muted = true;
+  video.defaultMuted = true;
+  video.play().catch(() => {});
+}
 
-if (film) {
-  const video = film.querySelector('[data-film-video]');
-  const toggle = film.querySelector('[data-film-toggle]');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const narrowScreen = matchMedia('(max-width: 680px)');
-  const saveData = navigator.connection?.saveData;
-  let manualPlayback;
+if (video && document.querySelector('[data-language-switch]')) {
+  const hero = document.querySelector('[data-film]');
+  const main = hero.parentElement;
+  const pageCache = new Map();
+  let request = 0;
+  const normalize = path => path.replace(/\/+$/, '') || '/';
+  const homePaths = new Set([
+    normalize(location.pathname),
+    normalize(new URL(document.querySelector('[data-language-switch]').href).pathname),
+  ]);
+  const status = document.createElement('p');
+  status.className = 'language-status';
+  status.setAttribute('role', 'status');
+  document.body.append(status);
 
-  function showPlaybackState() {
-    const playing = !video.paused && !video.ended;
-    toggle.toggleAttribute('data-playing', playing);
-    toggle.setAttribute('aria-label', playing ? toggle.dataset.pause : toggle.dataset.play);
-    toggle.querySelector('[data-film-label]').textContent = playing ? toggle.dataset.pause : toggle.dataset.play;
-    toggle.querySelectorAll('[data-film-icon]').forEach(icon => {
-      icon.toggleAttribute('hidden', icon.dataset.filmIcon !== (playing ? 'pause' : 'play'));
-    });
+  async function switchLanguage(url, { push = false, focus = false } = {}) {
+    const currentRequest = ++request;
+    const key = normalize(url.pathname);
+    try {
+      let html = pageCache.get(key);
+      if (!html) {
+        const response = await fetch(url.pathname);
+        if (!response.ok) throw new Error('Translation unavailable');
+        html = await response.text();
+        // The fetched page is parsed without its video, so no media is requested again.
+        html = html.replace(/<video\b[^>]*>[\s\S]*?<\/video>/gi, '');
+        pageCache.set(key, html);
+      }
+      if (currentRequest !== request) return;
+      const translated = new DOMParser().parseFromString(html, 'text/html');
+      const nextHero = translated.querySelector('[data-film]');
+      const nextMain = translated.querySelector('main');
+      const nextHeader = translated.querySelector('header');
+      const nextFooter = translated.querySelector('footer');
+      if (!nextHero || !nextMain || !nextHeader || !nextFooter) throw new Error('Invalid translation');
+      const selected = document.querySelector('.route-index [aria-selected="true"]')?.hash;
+      const scroll = { x: scrollX, y: scrollY };
+      stopAtlas();
+      stopReveal();
+      // Leave the existing hero media and video connected throughout the switch.
+      for (const child of [...hero.children]) {
+        if (!child.classList.contains('hero-media')) child.remove();
+      }
+      for (const child of [...nextHero.children]) {
+        if (!child.classList.contains('hero-media')) hero.append(child);
+      }
+      for (const child of [...main.children]) if (child !== hero) child.remove();
+      for (const child of [...nextMain.children]) if (child !== nextHero) main.append(child);
+      document.querySelector('header').innerHTML = nextHeader.innerHTML;
+      document.querySelector('footer').replaceWith(nextFooter);
+      document.querySelector('.skip').textContent = translated.querySelector('.skip').textContent;
+      document.documentElement.lang = translated.documentElement.lang;
+      document.title = translated.title;
+      for (const selector of ['meta[name="description"]', 'meta[property="og:title"]',
+        'meta[property="og:description"]', 'meta[property="og:locale"]']) {
+        const target = document.querySelector(selector);
+        const source = translated.querySelector(selector);
+        if (target && source) target.content = source.content;
+      }
+      if (push) history.pushState(null, '', url);
+      stopAtlas = initAtlas(selected);
+      stopReveal = initReveal();
+      status.textContent = '';
+      if (focus) document.querySelector('[data-language-switch]').focus({ preventScroll: true });
+      requestAnimationFrame(() => scrollTo(scroll.x, scroll.y));
+    } catch {
+      if (currentRequest === request) {
+        status.textContent = document.documentElement.lang === 'ru'
+          ? 'Не удалось сменить язык. Попробуйте ещё раз.'
+          : 'Тілді ауыстыру мүмкін болмады. Қайталап көріңіз.';
+      }
+    }
   }
 
-  function syncPlayback() {
-    const wanted = manualPlayback ?? (!reducedMotion.matches && !saveData);
-    if (!wanted) {
-      video.pause();
-      return;
-    }
-    if (!video.getAttribute('src')) {
-      video.muted = true;
-      video.defaultMuted = true;
-      video.src = narrowScreen.matches ? video.dataset.phone : video.dataset.wide;
-    }
-    if (video.error) video.load();
-    video.play().catch(showPlaybackState);
-  }
-
-  toggle.hidden = false;
-  toggle.addEventListener('click', () => {
-    manualPlayback = video.paused;
-    syncPlayback();
+  document.addEventListener('click', event => {
+    const link = event.target.closest('[data-language-switch]');
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const url = new URL(link.href);
+    url.hash = location.hash;
+    switchLanguage(url, { push: true, focus: true });
   });
-  video.addEventListener('playing', showPlaybackState);
-  video.addEventListener('pause', showPlaybackState);
-  video.addEventListener('error', showPlaybackState);
-  document.addEventListener('visibilitychange', syncPlayback);
-  reducedMotion.addEventListener('change', syncPlayback);
-
-  syncPlayback();
+  addEventListener('popstate', () => {
+    if (homePaths.has(normalize(location.pathname))) switchLanguage(new URL(location.href));
+  });
 }
 
 const timeline = document.querySelector('.timeline');

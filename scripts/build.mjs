@@ -114,7 +114,7 @@ function header(language, tour) {
   return '<header class="header' + (home ? ' header-over' : '') + '" data-header><div class="header-inner shell">' + logo(language) +
     '<div class="header-right"><nav class="header-links" aria-label="' + t.menu + '">' + links + '</nav>' +
     '<div class="header-actions">' + chatLink('WhatsApp', t.waDefault, 'pill header-wa ' + (home ? 'pill-glass' : 'pill-ink')) +
-    '<a class="pill lang ' + (home ? 'pill-glass' : 'pill-line') + '" lang="' + ui[other].lang + '" aria-label="' + ui[other].locale +
+      '<a class="pill lang ' + (home ? 'pill-glass' : 'pill-line') + '"' + (home ? ' data-language-switch' : '') + ' lang="' + ui[other].lang + '" aria-label="' + ui[other].locale +
     '" hreflang="' + ui[other].lang + '" href="' + path(other, tour?.slug) + '">' + (other === 'ru' ? 'RU' : 'KZ') + '</a></div></div></div></header>';
 }
 
@@ -137,8 +137,9 @@ function hero(language) {
   const routes = tourOrder.map(tour => '<a class="hero-route" href="#' + tour.slug + '"><span class="hero-route-code">' +
     tour.codes.join(' · ') + '</span><span>' + escape(tour[language].name) + '</span>' + arrow + '</a>').join('');
   return '<section class="hero" data-film aria-labelledby="hero-title"><div class="hero-media" aria-hidden="true">' +
-    '<video data-film-video poster="/media/hero-poster.webp" autoplay muted loop playsinline preload="auto" tabindex="-1" ' +
-    'data-wide="/media/hero-wide.mp4" data-phone="/media/hero-phone.mp4"></video></div>' +
+    '<video data-film-video poster="/media/hero-poster.webp" autoplay muted loop playsinline preload="auto" tabindex="-1">' +
+      '<source src="/media/hero-phone.mp4" media="(max-width: 680px)" type="video/mp4">' +
+      '<source src="/media/hero-wide.mp4" type="video/mp4"></video></div>' +
     '<div class="hero-inner shell"><p class="hero-kicker">' + t.subtitle + ' · ' + t.city + '</p>' +
     '<h1 id="hero-title" class="hero-title"><span class="hero-title-strong">' + d.title[0] + '</span><span class="hero-title-light">' +
     d.title[1] + '</span></h1><p class="hero-intro">' + d.intro + '</p>' +
@@ -146,10 +147,7 @@ function hero(language) {
     icon('compass') + '<span class="full-label">' + d.tours + '</span><span class="short-label">' + d.toursShort + '</span></a>' +
     '<a class="pill pill-glass pill-lg" href="#visa">' + v.nav + '</a><a class="pill pill-glass pill-lg" href="#private-tour">' +
     d.privateNav + '</a></nav></div>' +
-    '<nav class="hero-routes" aria-label="' + t.navRoutes + '">' + routes + '</nav>' +
-    '<button class="film-toggle pill pill-glass" type="button" data-film-toggle data-play="' + d.play + '" data-pause="' + d.pause +
-    '" aria-label="' + d.play + '" hidden>' + icon('play', 'data-film-icon="play"') + icon('pause', 'data-film-icon="pause" hidden') +
-    '<span data-film-label>' + d.play + '</span></button></section>';
+      '<nav class="hero-routes" aria-label="' + t.navRoutes + '">' + routes + '</nav></section>';
 }
 
 function ticker(language) {
