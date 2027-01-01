@@ -62,6 +62,7 @@
   background: var(--paper);
   color: var(--ink);
 }
+html[lang="kk"] { --display: Onest, Arial, sans-serif; }
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-padding-top: 96px; }
 body, h1, h2, h3, h4, h5, p, figure, ol, ul, dl, dd { margin: 0; }
